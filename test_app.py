@@ -1,5 +1,6 @@
 import pytest
 from app import app, init_db, seedServices, getDb
+from werkzeug.security import generate_password_hash, check_password_hash
 
 
 @pytest.fixture
@@ -8,6 +9,7 @@ def client(tmp_path):
     app.config["TESTING"] = True
     init_db()
     seedServices()
+    app.config["OWNER_PASSWORD_HASH"] = generate_password_hash("testpass")
     return app.test_client()
 
 
@@ -58,3 +60,18 @@ def testMissingFieldsRejected(client):
     response = client.post("/book", data=bookingData(name=""), follow_redirects=True)
     assert countBookings() == 0
     assert b"fill in every field" in response.data
+
+
+def testOwnerPageRequiresLogin(client):
+    response = client.get("/owner")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+
+
+
+def testOwnerSeesBookings(client):
+    client.post("/book", data=bookingData())
+    client.post("/login", data={"password": "testpass"})
+    response = client.get("/owner")
+    assert b"Sam" in response.data
+    assert b"Testing" in response.data

@@ -1,9 +1,17 @@
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for,session
+import os
+from functools import wraps
+from werkzeug.security import generate_password_hash, check_password_hash
+
 
 #connect to app
 app = Flask(__name__)
 app.config["DB"] = "bookings.db"
+
+app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
+app.config["OWNER_PASSWORD_HASH"] = (os.environ.get("OWNER_PASSWORD_HASH") 
+                                     or generate_password_hash("admin123"))
 
 def getDb():
     conn = sqlite3.connect(app.config["DB"])
@@ -96,6 +104,44 @@ def book():
     conn.close()
     return redirect(url_for("home", success = "Booking confirmed!"))    
     
+#check session and require login
+def loginRequired(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("isOwner"):
+            return redirect(url_for("login"))
+        return view(*args,**kwargs)
+    return wrapped
+
+#login page 
+@app.route("/login", methods=["GET","POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        if check_password_hash(app.config["OWNER_PASSWORD_HASH"], password):
+            session["isOwner"] = True
+            return redirect(url_for("owner"))
+        error = "Wrong Password"
+    return render_template("login.html", error =error)
+
+@app.route("/logout")
+def logout():
+    session.pop("isOwner", None)
+    return redirect(url_for("home"))
+
+@app.route("/owner")
+@loginRequired
+def owner():
+    conn = getDb()
+    bookings = conn.execute(""" SELECT b.id, b.customerName, b.phone, b.date, b.time, s.name AS serviceName FROM bookings b
+    JOIN services s ON b.serviceID = s.id
+    ORDER BY b.date, b.time
+    """).fetchall()
+
+    conn.close()
+    return render_template("owner.html", bookings = bookings)
+
 
 
 #main method to run application
