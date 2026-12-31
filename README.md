@@ -6,6 +6,11 @@ Appointment booking web app built with Flask and SQLite. Customers choose a serv
 - Booking form with validation
 - Double-booking protection: the database rejects a second booking for the same date and time
 - Friendly error and success messages
+## Features
+- Service list shown on the booking page
+- Booking form with validation (all fields required)
+- Double-booking protection enforced by the database
+- Owner login (hashed password, session-based) and a bookings dashboard
 - Automated tests with pytest
 
 ## Tech stack
